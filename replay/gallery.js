@@ -110,6 +110,11 @@ const $ = id => document.getElementById(id);
 let fps = 25;
 const source = $('source'), movie = $('movie'), player = $('player');
 const layout = $('layout'), camera = $('camera');
+const renderers = {
+  webgl: {file:'reviewed.mp4', name:'WebGL'},
+};
+let renderer='webgl';
+const renderButtons=[...document.querySelectorAll('[data-renderer]')];
 const preference = localStorage.getItem('soccer4d.lang') || navigator.language;
 let lang = preference.startsWith('zh') ? 0 : 1;
 const t = (s) => s.split('|')[lang] || s;
@@ -137,8 +142,8 @@ let index = 0, scene, scenePath, activeMovie, autoWipe = !matchMedia('(prefers-r
 let sceneFailed = false, currentFrame = 0, pendingSeek = null;
 // Keep the match clock running, but avoid rasterizing an offscreen stadium.
 let viewerVisible = false;
-new IntersectionObserver(([entry])=>{
-  viewerVisible=entry.isIntersecting;
+new IntersectionObserver(entries=>{
+  viewerVisible=entries[entries.length-1].isIntersecting;
   if (scene) scene.visible=viewerVisible;
 },{rootMargin:'110px 0px'}).observe($('viewport'));
 let masterUrl, starting=false;
@@ -191,7 +196,10 @@ function updateTitle() {
   $('name').textContent = t(clip().name);
   $('match').textContent = t(clip().match);
   $('clip-info').textContent = clip().frames+t(' 帧| frames')+'  ·  '+clip().fps+' fps';
-  $('film').textContent = t(sceneFailed?'渲染录像|Recorded render':'WebGL · 复核版|WebGL · Revised');
+  $('film').textContent = t(renderers[renderer].name);
+  for (const btn of renderButtons) {
+    btn.setAttribute('aria-pressed',useMovie() && btn.dataset.renderer===renderer);
+  }
   $('leftTag').textContent = t('转播原片|Broadcast');
   $('caveat').textContent = clip().id==='02' ? t('第 163–166 帧缺少门将模型。|Goalkeeper model missing in frames 163–166.') : '';
   [...$('gallery').children].forEach((card,i) => card.setAttribute('aria-pressed', i===index));
@@ -333,7 +341,7 @@ function releaseScene() {
 function selectCamera() {
   if (!scene) return;
   if (camera.value!=='close') return scene.setViewMode(camera.value);
-  scene.setViewMode('follow');
+  scene.setViewMode('close');
   Object.assign(scene.cam, {yaw:clip().id==='10' ? .2 : clip().yaw, pitch:.30, dist:4.6});
 }
 camera.onchange=selectCamera;
@@ -445,7 +453,17 @@ source.onseeked=()=>{
 };
 movie.onloadedmetadata=()=>syncMovie(true);
 movie.onseeked=resumeWhenReady;
-source.onerror=movie.onerror=updateStatus;
+source.onerror=updateStatus;
+let loadTimer;
+function clearMovieWait() {
+  clearTimeout(loadTimer);
+  $('render-wait').hidden=true;
+}
+movie.addEventListener('canplay',clearMovieWait);
+movie.onerror=()=>{
+  clearMovieWait();
+  updateStatus();
+};
 source.onclick=movie.onclick=$('play').onclick;
 let wipeTime=1.2;
 let lastTick;
@@ -544,11 +562,16 @@ function applyView() {
   loadScene();
   scene?.setFrame(currentFrame);
   if (useMovie()) {
-    const url=root()+'/videos/reviewed.mp4';
+    const url=root()+'/videos/'+renderers[renderer].file;
     if (activeMovie!==url) {
       activeMovie=url;
+      clearMovieWait();
+      loadTimer=setTimeout(()=>{
+        if (useMovie() && movie.readyState<2 && !movie.error) $('render-wait').hidden=false;
+      },350);
       movie.src=url;
       movie.load();
+      applyRate();
     } else {
       syncMovie(true);
       resumeWhenReady();
@@ -559,6 +582,19 @@ function applyView() {
   updateTitle();
   updateStatus();
   resumeWhenReady();
+}
+for (const btn of renderButtons) {
+  btn.onclick=()=>{
+    // Switching the left recording never replaces the live scene or the master clock.
+    const next=btn.dataset.renderer;
+    if (next===renderer && useMovie() && !movie.error) return;
+    renderer=next;
+    if (movie.error) activeMovie=null;
+    layout.value='wipe';
+    wipeTime=.85;
+    setWipe(wipePosition(wipeTime));
+    applyView();
+  };
 }
 layout.onchange=()=>{
   if (useMovie() && autoWipe) setWipe(wipePosition(wipeTime));
@@ -605,6 +641,7 @@ const params=new URLSearchParams(location.search);
 const sceneParam=String(params.get('scene') || '1');
 const requested=clips[Number(sceneParam)-1]?.id || sceneParam.padStart(2,'0');
 const view=params.get('view');
+if (Object.hasOwn(renderers,params.get('renderer'))) renderer=params.get('renderer');
 if ([...layout.options].some(o=>o.value===view)) layout.value=view;
 applyRate();
 selectClip(Math.max(0,clips.findIndex(c=>c.id===requested)));

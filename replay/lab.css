@@ -135,9 +135,9 @@ body:has(#cinema[open]) { overflow:hidden }
 .abstract p { grid-column:2; line-height:1.8; text-wrap:pretty; color:#b9cecb }
 #motion { border-top:1px solid var(--line); background:linear-gradient(180deg,#061419,#07191d) }
 #motion .lab-title h2:before { background:var(--signal); box-shadow:9px 0 0 #76d8be72 }
-.motion-picks,.cloud-toggle { display:flex; gap:4px; padding:4px; border-radius:10px; background:#10282b; border:1px solid #2a4546 }
-.motion-picks button,.cloud-toggle button { padding:7px 16px; font-size:14px; color:#bdd1cf; border-radius:7px; font-weight:550 }
-.motion-picks [aria-pressed=true],.cloud-toggle [aria-pressed=true] { color:#102120; background:var(--signal); box-shadow:0 2px 5px #0b463724 }
+.cloud-toggle { display:flex; gap:4px; padding:4px; border-radius:10px; background:#10282b; border:1px solid #2a4546 }
+.cloud-toggle button { padding:7px 16px; font-size:14px; color:#bdd1cf; border-radius:7px; font-weight:550 }
+.cloud-toggle [aria-pressed=true] { color:#102120; background:var(--signal); box-shadow:0 2px 5px #0b463724 }
 .motion-view { aspect-ratio:2.48; overflow:hidden; position:relative; border-radius:17px; border:1px solid #294244; background:radial-gradient(ellipse 47% 84% at 50% 65%,#113738 0%,#082125 40%,#041215 87%) }
 #particles { object-fit:fill; display:block; touch-action:pan-y }
 #particles:focus-visible { outline-offset:-4px }
@@ -198,9 +198,7 @@ body:has(#cinema[open]) { overflow:hidden }
   .cloud-scale { width:26% }
 }
 @media(max-width:680px) {
-  .motion-view { aspect-ratio:1.08 }
-  .motion-picks { width:100% }
-  .motion-picks button { flex:1 }
+  .motion-view { aspect-ratio:auto; height:clamp(460px,122vw,520px) }
   .cloud-actions { bottom:10px; right:12px }
   .cloud-scale { font-size:11px; width:35% }
   .cloud-toggle button { font-size:12px; padding:5px 9px }
@@ -220,7 +218,6 @@ body:has(#cinema[open]) { overflow:hidden }
   .abstract p { font-size:15px }
 }
 @media(max-width:390px) {
-  .motion-view { aspect-ratio:.97 }
   #trajectory .legend { gap:9px }
   #trajectory .legend span { font-size:11px; gap:5px }
 }
@@ -232,7 +229,7 @@ body:has(#cinema[open]) { overflow:hidden }
 #motion .motion-view:has(#particles:focus-visible) { outline:2px solid var(--signal) }
 #motion .motion-view[aria-busy=true] { opacity:.65 }
 #motion .cloud-scale { width:clamp(135px,19%,175px) }
-#motion .cloud-toggle button:hover:not([aria-pressed=true]), .motion-picks button:hover:not([aria-pressed=true]) { color:var(--signal) }
+#motion .cloud-toggle button:hover:not([aria-pressed=true]) { color:var(--signal) }
 #demo-title:before { background:var(--signal); box-shadow:9px 0 0 #76d8be72 }
 #abilities { background:linear-gradient(180deg,#040e12,#081a1d 72%,#040e12) }
 footer.wrap { border-top:1px solid var(--line) }
