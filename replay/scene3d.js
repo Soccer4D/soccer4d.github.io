@@ -353,6 +353,41 @@ in vec4 v_col;
 out vec4 fragColor;
 void main() { fragColor = v_col; }`;
 
+  // Expand the sampled 3D path into a tapered ribbon in screen pixels. The
+  // original clip depth still lets players, goalposts and the pitch occlude it.
+  const TRAIL_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 a_pos;
+layout(location = 1) in vec3 a_tangent;
+uniform mat4 u_viewProj;
+uniform vec2 u_viewport;
+uniform vec2 u_range;
+uniform float u_width;
+out vec2 v_edgeFade;
+void main() {
+  vec4 p = u_viewProj * vec4(a_pos, 1.0);
+  vec4 d = u_viewProj * vec4(a_tangent, 0.0);
+  vec2 tangent = (d.xy * p.w - p.xy * d.w) * u_viewport;
+  vec2 normal = vec2(-tangent.y, tangent.x) / max(length(tangent), 1e-5);
+  float edge = (gl_VertexID % 2 == 0) ? -1.0 : 1.0;
+  float fade = smoothstep(u_range.x, u_range.y, float(gl_VertexID / 2));
+  p.xy += normal * edge * u_width * mix(0.52, 1.0, fade) * p.w / u_viewport;
+  v_edgeFade = vec2(edge, fade);
+  gl_Position = p;
+}`;
+
+  const TRAIL_FS = `#version 300 es
+precision highp float;
+in vec2 v_edgeFade;
+out vec4 fragColor;
+void main() {
+  float r = abs(v_edgeFade.x);
+  float core = 1.0 - smoothstep(0.12, 0.33, r);
+  float glow = 0.30 * (1.0 - smoothstep(0.0, 1.0, r));
+  vec3 color = mix(vec3(0.72, 1.0, 0.04), vec3(0.95, 1.0, 0.30), core);
+  fragColor = vec4(color, v_edgeFade.y * mix(glow, 0.98, core));
+}`;
+
   function compileShader(gl, type, src) {
     const sh = gl.createShader(type);
     if (!sh) throw new Error('WebGL shader allocation failed');
@@ -447,6 +482,34 @@ void main() { fragColor = v_col; }`;
     return { pos: new Float32Array(pos), col: new Float32Array(col), count: pos.length / 3 };
   }
 
+  function hasBall(frame) {
+    const p = frame?.xyz;
+    return frame?.ballVisible !== false && Number.isFinite(p?.[0]) &&
+      Number.isFinite(p[1]) && Number.isFinite(p[2]);
+  }
+
+  // Build one immutable strip per clip. Each seek draws just the uninterrupted
+  // suffix ending at that source frame, never interpolating through missing data.
+  function ballTrail(frames) {
+    const starts = new Uint32Array(frames.length);
+    const vertices = new Float32Array(frames.length * 12);
+    const points = frames.map(f => hasBall(f) ? [f.xyz[0], f.xyz[1], Math.max(0.115, f.xyz[2])] : null);
+    for (let i = 1; i < frames.length; ++i) {
+      const a = frames[i - 1], b = frames[i];
+      const gap = !points[i - 1] || !points[i] || b.cutBefore || a.shotId !== b.shotId ||
+        (Number.isFinite(a.frameId) && Number.isFinite(b.frameId) && b.frameId !== a.frameId + 1);
+      starts[i] = gap ? i : starts[i - 1];
+    }
+    points.forEach((p, i) => {
+      if (!p) return;
+      const before = starts[i] === i ? p : points[i - 1];
+      const after = starts[i + 1] === starts[i] ? points[i + 1] : p;
+      const tangent = after.map((x, axis) => x - before[axis]);
+      vertices.set([...p, ...tangent, ...p, ...tangent], i * 12);
+    });
+    return { starts, vertices };
+  }
+
   // Fill gaps for framing only. The ball visibility and its measured coordinates
   // remain untouched. Filtering in source time makes repeated seeks reproducible.
   function cameraTargets(frames, fallback, fps) {
@@ -454,7 +517,7 @@ void main() { fragColor = v_col; }`;
     let prev = -1;
     frames.forEach(({ ballVisible, xyz }, i) => {
       if (ballVisible === false || !Number.isFinite(xyz?.[0]) || !Number.isFinite(xyz?.[1])) return;
-      const p = [xyz[0], xyz[1]];
+      const p = [xyz[0], xyz[1], Number.isFinite(xyz[2]) ? xyz[2] : 0.9];
       const start = prev < 0 ? p : points[prev];
       for (let j = prev + 1; j < i; j++) {
         const t = (j - prev) / (i - prev);
@@ -468,14 +531,15 @@ void main() { fragColor = v_col; }`;
     const radius = Math.ceil(3 * sigma);
     const weights = Array.from({ length: radius + 1 }, (_, i) => Math.exp(-0.5 * (i / sigma) ** 2));
     return points.map((_, i) => {
-      let x = 0, y = 0, sum = 0;
+      let x = 0, y = 0, z = 0, sum = 0;
       for (let j = Math.max(0, i - radius); j <= Math.min(points.length - 1, i + radius); j++) {
         const w = weights[Math.abs(j - i)];
         x += points[j][0] * w;
         y += points[j][1] * w;
+        z += points[j][2] * w;
         sum += w;
       }
-      return [x / sum, y / sum, 0.9];
+      return [x / sum, y / sum, z / sum];
     });
   }
 
@@ -487,7 +551,7 @@ void main() { fragColor = v_col; }`;
       this.standsUrl = opts.standsUrl;
       this.defaultPreset = opts.defaultCam || { target: [22, 0, 1.0], yaw: -1.65, pitch: 0.34, dist: 34 };
       this.mood = opts.mood ?? 2; // 0=webgl, 1=blender_v1, 2=raytrace
-      this.viewMode = 'follow';   // 'follow' | 'orbit' | 'orig' | 'top'
+      this.viewMode = 'follow';   // 'follow' | 'close' | 'orbit' | 'orig' | 'top'
       this.frameIdx = 0;
       this.ready = false;
       this.dirty = true;
@@ -548,7 +612,7 @@ void main() { fragColor = v_col; }`;
         if (loseContext) gl.getExtension('WEBGL_lose_context')?.loseContext();
       }
       this._resources.length = 0;
-      this.data = this.anim = this.uvMesh = this.smoothBall = null;
+      this.data = this.anim = this.uvMesh = this.smoothBall = this.trail = null;
       this.onReady = this.onInteract = this.onError = null;
       this.gl = this.canvas = this._resize = null;
     }
@@ -591,6 +655,7 @@ void main() { fragColor = v_col; }`;
         ball:   program(BALL_VS, BALL_FS),
         shadow: program(SHADOW_VS, SHADOW_FS),
         line:   program(LINE_VS, LINE_FS),
+        trail:  program(TRAIL_VS, TRAIL_FS),
       };
 
       // Include grass outside the advertising boards when viewing from the sideline.
@@ -804,9 +869,19 @@ void main() { fragColor = v_col; }`;
       await Promise.all([worker(), worker(), worker()]);
       if (this.destroyed) return;
       this.uvMesh = { V, F, vao, textures, actorTex };
+      const { starts, vertices } = ballTrail(data.frames);
+      this.trail = { vao: this._allocate('VertexArray'), starts };
+      gl.bindVertexArray(this.trail.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this._allocate('Buffer'));
+      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+      for (let i = 0; i < 2; ++i) {
+        gl.enableVertexAttribArray(i);
+        gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12);
+      }
+      gl.bindVertexArray(null);
       this.smoothBall = cameraTargets(data.frames, this.defaultPreset.target, this.fps);
       this.frameIdx = Math.min(this.frameIdx, N - 1);
-      if (this.viewMode === 'follow') this.cam.target = [...this.smoothBall[this.frameIdx]];
+      this._trackBall();
       this.ready = true;
       this.dirty = true;
       if (this.onReady) this.onReady();
@@ -838,7 +913,10 @@ void main() { fragColor = v_col; }`;
           this._adoptOrigAsOrbit();
           this.viewMode = 'orbit';
         }
-        if (this.viewMode === 'top' || (pan && this.viewMode === 'follow')) this.viewMode = 'orbit';
+        if (this.viewMode === 'top' || (pan && this._tracking)) {
+          this.viewMode = 'orbit';
+          this.dirty = true;
+        }
         this.drag = { active: true, id: e.pointerId, btn: pan ? 2 : 0, x: e.clientX, y: e.clientY };
         if (this.onInteract) this.onInteract(this.viewMode);
       });
@@ -876,6 +954,7 @@ void main() { fragColor = v_col; }`;
         const factor = Math.exp(e.deltaY * 0.0012);
         const maxDist = this.viewMode === 'top' ? this._fieldDistance() : 92;
         this.cam.dist = Math.max(4.0, Math.min(maxDist, this.cam.dist * factor));
+        this._trackBall();
         if (this.viewMode === 'top') this._topZoom = this.cam.dist / maxDist;
         this.dirty = true;
       }, { passive: false });
@@ -896,15 +975,22 @@ void main() { fragColor = v_col; }`;
       this.cam.pitch = Math.max(0.08, Math.min(1.45, Math.asin(Math.max(-0.98, Math.min(0.98, dz / Math.max(1e-4, dist))))));
     }
 
+    get _tracking() { return this.viewMode === 'follow' || this.viewMode === 'close'; }
+
+    _trackBall() {
+      if (!this._tracking || !this.smoothBall) return;
+      const [x, y, z] = this.smoothBall[this.frameIdx];
+      // Preserve the ground-level composition until a high pass would leave the frame.
+      this.cam.target = [x, y, this.viewMode === 'follow' ? Math.max(0.9, z - 0.22 * this.cam.dist) : 0.9];
+    }
+
     setFrame(idx) {
       if (this.destroyed || !Number.isFinite(idx)) return;
       const end = this.data ? this.data.frames.length - 1 : Infinity;
       const clamped = Math.max(0, Math.min(end, Math.round(idx)));
       if (clamped !== this.frameIdx) {
         this.frameIdx = clamped;
-        if (this.viewMode === 'follow' && this.smoothBall) {
-          this.cam.target = [...this.smoothBall[clamped]];
-        }
+        this._trackBall();
         this.dirty = true;
       }
     }
@@ -931,12 +1017,14 @@ void main() { fragColor = v_col; }`;
         this.cam.pitch = Math.PI / 2;
         this.cam.yaw = -Math.PI / 2;
         this.cam.dist = this._fieldDistance();
-      } else if (mode === 'follow' || mode === 'reset' || (mode === 'orbit' && previous === 'top')) {
+      } else if (this._tracking || mode === 'reset' || (mode === 'orbit' && previous === 'top')) {
         if (mode === 'reset') this.viewMode = 'follow';
-        this.cam.target = [...(this.smoothBall?.[this.frameIdx] || this.defaultPreset.target)];
+        const p = this.smoothBall?.[this.frameIdx];
+        this.cam.target = p ? [p[0], p[1], 0.9] : [...this.defaultPreset.target];
         this.cam.yaw = this.defaultPreset.yaw;
         this.cam.pitch = this.defaultPreset.pitch;
         this.cam.dist = this.defaultPreset.dist;
+        this._trackBall();
       } else if (mode === 'orbit' && previous === 'orig') {
         this._adoptOrigAsOrbit();
       }
@@ -997,6 +1085,26 @@ void main() { fragColor = v_col; }`;
         sx*dR,       sy*dU,    A*dF+B,   dF,
       ]);
       return { viewProj: m, camPos };
+    }
+
+    _drawTrail(viewProj, w, h, dpr) {
+      const end = this.frameIdx;
+      const start = Math.max(this.trail.starts[end], end - Math.round(this.fps * 0.72));
+      if (end <= start) return;
+      const gl = this.gl, prog = this.progs.trail;
+      gl.useProgram(prog);
+      gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'u_viewProj'), false, viewProj);
+      gl.uniform2f(gl.getUniformLocation(prog, 'u_viewport'), w, h);
+      gl.uniform2f(gl.getUniformLocation(prog, 'u_range'), start, end);
+      gl.uniform1f(gl.getUniformLocation(prog, 'u_width'), Math.max(8 * dpr, Math.min(14 * dpr, h * 0.027)));
+      gl.bindVertexArray(this.trail.vao);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 2 * start, 2 * (end - start + 1));
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+      gl.bindVertexArray(null);
     }
 
     draw() {
@@ -1076,7 +1184,7 @@ void main() { fragColor = v_col; }`;
         gl.uniform1f(locShA, 0.36);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       }
-      if (f.ballVisible !== false && f.xyz && Number.isFinite(f.xyz[0])) {
+      if (hasBall(f)) {
         const bz = Math.max(0, f.xyz[2] || 0);
         gl.uniform2f(locShC, f.xyz[0], f.xyz[1]);
         gl.uniform1f(locShR, 0.16 + Math.min(0.35, bz * 0.06));
@@ -1118,7 +1226,9 @@ void main() { fragColor = v_col; }`;
       gl.disable(gl.CULL_FACE);
 
       // 6. 1:1 FIFA Telstar 3D Soccer Ball
-      if (f.ballVisible !== false && f.xyz && Number.isFinite(f.xyz[0])) {
+      if (hasBall(f)) {
+        // The trail tests scene depth but leaves it unchanged for the ball.
+        if (this.viewMode === 'follow') this._drawTrail(viewProj, cw, ch, dpr);
         gl.useProgram(this.progs.ball);
         gl.uniformMatrix4fv(gl.getUniformLocation(this.progs.ball, 'u_viewProj'), false, viewProj);
         gl.uniform3f(gl.getUniformLocation(this.progs.ball, 'u_viewCamPos'), camPos[0], camPos[1], camPos[2]);
