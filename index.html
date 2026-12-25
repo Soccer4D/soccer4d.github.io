@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Soccer4D: Monocular Match Reconstruction via Specialist Perception and Vision-Language Reasoning</title>
-  <meta name="description" content="Explore five football sequences in synchronized broadcast and interactive 3D views.">
+  <meta name="description" content="Explore four soccer plays in synchronized broadcast and 3D views, including the full build-up to Di María’s goal.">
   <link rel="icon" href="replay/mark.svg" type="image/svg+xml">
   <link rel="preload" href="replay/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="replay/gallery.css?v=blender1">
+  <link rel="stylesheet" href="replay/gallery.css?v=full1">
   <link rel="stylesheet" href="replay/lab.css?v=mesh2">
-  <script defer src="replay/scene3d.js?v=mesh2"></script>
-  <script defer src="replay/gallery.js?v=blender1"></script>
+  <script defer src="replay/scene3d.js?v=full1"></script>
+  <script defer src="replay/gallery.js?v=full1"></script>
   <script defer src="replay/intro.js"></script>
-  <script defer src="replay/lab.js?v=mesh2"></script>
-  <script defer src="replay/motion.js?v=mesh2"></script>
+  <script defer src="replay/lab.js?v=full1"></script>
+  <script defer src="replay/motion.js?v=full1"></script>
 </head>
 <body id="top">
   <header>
@@ -72,7 +72,7 @@
           <p data-t="点击任一短片，放大观看。|Select a film for a closer look."></p>
         </div>
         <div class="reels">
-          <button class="reel" type="button" aria-haspopup="dialog" data-film="pose">
+          <button class="reel" type="button" aria-haspopup="dialog" data-film="pose" data-clip="02">
             <span class="reel-art">
               <video muted loop playsinline preload="none" poster="replay/lab/pose.jpg" data-src="replay/lab/pose.mp4" aria-hidden="true"></video>
               <span class="enlarge" data-icon="full"></span>
@@ -80,15 +80,15 @@
             <strong><span data-t="球员姿态|Player motion"></span></strong>
             <span class="reel-desc" data-t="从身体表面切到网格，观察凌空抽射前后的手脚轨迹。|Watch the mesh emerge and trace the hands and feet through a volley."></span>
           </button>
-          <button class="reel" type="button" aria-haspopup="dialog" data-film="flight">
+          <button class="reel" type="button" aria-haspopup="dialog" data-film="flight" data-clip="01" data-frame="132">
             <span class="reel-art">
               <video muted loop playsinline preload="none" poster="replay/lab/flight.jpg" data-src="replay/lab/flight.mp4" aria-hidden="true"></video>
               <span class="enlarge" data-icon="full"></span>
             </span>
             <strong><span data-t="三维球路|Ball flight"></span></strong>
-            <span class="reel-desc" data-t="跟着一记长传升空，俯瞰足球在草地上的投影。|Follow a long pass in the air and its projection on the pitch."></span>
+            <span class="reel-desc" data-t="跟随迪马利亚破门前的长传，俯瞰足球在草地上的投影。|Follow a long pass in the build-up to Di María’s goal and its projection on the pitch."></span>
           </button>
-          <button class="reel" type="button" aria-haspopup="dialog" data-film="orbit">
+          <button class="reel" type="button" aria-haspopup="dialog" data-film="orbit" data-clip="03">
             <span class="reel-art">
               <video muted loop playsinline preload="none" poster="replay/lab/orbit.jpg" data-src="replay/lab/orbit.mp4" aria-hidden="true"></video>
               <span class="enlarge" data-icon="full"></span>
@@ -124,7 +124,7 @@
     <section id="interactive-examples" class="wrap" aria-labelledby="demo-title">
       <div class="section-intro">
         <h2 id="demo-title" data-t="交互演示|Interactive Examples">交互演示</h2>
-        <p data-t="从单机位转播重建球员动作和足球轨迹，换个角度回看同一瞬间。|Explore player motion and ball flight reconstructed from a single broadcast."></p>
+        <p data-t="换个角度回看四段比赛，包括迪马利亚破门的完整进攻。|Explore four plays in 3D, including the full build-up to Di María’s goal."></p>
       </div>
       <div class="player" id="player" tabindex="0">
         <div class="player-head">
@@ -255,11 +255,11 @@
             </div>
             <div class="plot">
               <canvas id="alt-plot" width="800" height="300" aria-hidden="true"></canvas>
-              <input type="range" class="sync-time" min="0" max="273" value="0" step="1" data-label="在球高曲线上选择时刻|Scrub the height curve">
+              <input type="range" class="sync-time" min="0" max="877" value="0" step="1" data-label="在球高曲线上选择时刻|Scrub the height curve">
             </div>
             <div class="lab-bar" id="field-bar">
             <button type="button" class="sync-play" data-label="暂停|Pause" data-icon="pause"></button>
-            <input class="sync-time" type="range" min="0" step="1" max="273" value="0" data-label="逐帧查看|Inspect frame">
+            <input class="sync-time" type="range" min="0" step="1" max="877" value="0" data-label="逐帧查看|Inspect frame">
             <output class="sync-frame"></output>
           </div>
           </div>

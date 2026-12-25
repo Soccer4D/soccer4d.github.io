@@ -547,6 +547,7 @@ void main() {
     constructor(canvas, opts) {
       this.canvas = canvas;
       this.baseUrl = opts.web3dDir;
+      this.assetQuery = opts.assetQuery || '';
       this.ledUrl = opts.ledUrl || '';
       this.standsUrl = opts.standsUrl;
       this.defaultPreset = opts.defaultCam || { target: [22, 0, 1.0], yaw: -1.65, pitch: 0.34, dist: 34 };
@@ -751,6 +752,7 @@ void main() {
     }
 
     async _read(url, type) {
+      if (url.startsWith(this.baseUrl + '/')) url += this.assetQuery;
       const response = await fetch(url, { signal: this._abort.signal });
       if (!response.ok) throw new Error(`HTTP ${response.status}: ${url}`);
       return response[type]();

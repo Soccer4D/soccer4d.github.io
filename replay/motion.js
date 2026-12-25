@@ -3,9 +3,10 @@
   const canvas = $('particles'), overlay = $('rig-lines'), region = $('motion');
   const pen = overlay.getContext('2d'), toggle = $('rig-toggle');
   const paints = [...region.querySelectorAll('[data-paint]')];
+  const legend = region.querySelector('.cloud-scale');
   const tau = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const tracks = [
-    {id:'01', actor:'p9', label:'冲刺跑位|Sprint', angle:-1.80, start:79, end:102, duration:4.1},
+    {id:'01', actor:'p10', label:'冲刺跑位|Sprint', angle:-1.38, start:767, end:811, rate:.25},
     {id:'02', actor:'p6', label:'凌空抽射|Volley', angle:-1.05, start:104, end:122, duration:5.3},
     {id:'03', actor:'p14', label:'门将扑救|Save', angle:-2.75, start:128, end:148, duration:5.8}
   ];
@@ -17,8 +18,9 @@
   // Each take is a different skinned player. Vertices are in millimetres
   // relative to a fixed pitch origin; the rig and ball are in metres.
   async function loadActor(take) {
+    const query = clipQuery(clips.find(c=>c.id===take.id));
     const read = async suffix => {
-      const response = await fetch('replay/points/' + take.id + suffix);
+      const response = await fetch('replay/points/' + take.id + suffix + query);
       if (!response.ok) throw Error('Missing mesh asset ' + take.id + suffix);
       return suffix.endsWith('json') ? response.json() : response.arrayBuffer();
     };
@@ -47,15 +49,17 @@
       const local = ([u,v,z]) => [u-x,v-y,z];
       return {packed, joints:row.joints.map(local), ball:ball && local(ball.frames[i].ball)};
     });
+    // Keep the velocity window at ±80 ms for both 25 and 50 fps sources.
+    const radius=Math.max(1,Math.round(.08*fps));
     samples.forEach(({packed},i) => {
-      const a=Math.max(0,i-2), b=Math.min(samples.length-1,i+2);
+      const a=Math.max(0,i-radius), b=Math.min(samples.length-1,i+radius);
       const lo=samples[a].packed, hi=samples[b].packed;
       const rise=samples[b].joints[0][2]-samples[a].joints[0][2];
       for (let j=0; j<packed.length; j+=4) {
         packed[j+3]=Math.hypot(hi[j]-lo[j],hi[j+1]-lo[j+1],hi[j+2]-lo[j+2]-rise)*fps/(b-a);
       }
     });
-    return {...take, samples, first, moment, bones, faces:new Uint16Array(faces),
+    return {...take, samples, first, moment, fps, bones, faces:new Uint16Array(faces),
       pose:new Float32Array(count*4), vertices:new Float32Array(faces.length*4)};
   }
 
@@ -245,11 +249,11 @@
     pen.restore();
   }
 
-  function layout(actor,i,spin) {
+  function layout(actor,i,spin,legendBottom) {
     const w=canvas.clientWidth,h=canvas.clientHeight;
     const small=w<590, stacked=small && h/w>1.02;
     const cols=stacked?2:3, rows=stacked?2:1, cell=w/cols;
-    const top=small?65:Math.min(85,h*.185), bottom=small?48:55;
+    const top=Math.max(legendBottom+5,small?65:Math.min(85,h*.185)), bottom=small?48:55;
     const room=(h-top-bottom)/rows;
     const row=Math.floor(i/cols), x=row?w*.5:cell*(i+.5);
     const labelY=top+(row+1)*room-(small?9:14);
@@ -268,20 +272,25 @@
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     } else flat.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);
     const spin=yaw+.31*Math.sin(elapsed*.42);
+    // The speed legend wraps to two lines at some tablet and phone widths.
+    const legendBottom=legend.parentElement.offsetTop+legend.offsetHeight;
     const ids=[];
     actors.forEach((actor,i) => {
-      const {start,end,duration,moment,first,samples,pose}=actor;
-      // Keep the three takes independent, slowing each around its key pose.
-      // Use only adjacent frames within the same track for animation.
-      const phase=((elapsed/duration+.5)%1)-.5;
-      const t0=phase*2;
-      const ease = i === 0 ? .63 : .32;
-      const travel=t0*(ease+(1-ease)*t0*t0);
-      const frame=moment+travel*(phase<0?moment-start:end-moment);
+      const {start,end,duration,rate,moment,first,samples,pose,fps}=actor;
+      // The sprint loops between matching strides at a constant source rate.
+      // The volley and save still slow around contact.
+      let frame;
+      if (rate) {
+        frame=start+(moment-start+elapsed*fps*rate)%(end-start);
+      } else {
+        const phase=2*((elapsed/duration+.5)%1)-1;
+        const travel=phase*(.32+.68*phase*phase);
+        frame=moment+travel*(phase<0?moment-start:end-moment);
+      }
       const k=Math.floor(frame)-first, f=frame-Math.floor(frame);
       const a=samples[k],b=samples[Math.min(k+1,samples.length-1)];
       for (let j=0;j<pose.length;j++) pose[j]=a.packed[j]+f*(b.packed[j]-a.packed[j]);
-      const view=layout(actor,i,spin);
+      const view=layout(actor,i,spin,legendBottom);
       if (a.ball && b.ball) {
         view.ball=a.ball.map((v,j)=>v+(b.ball[j]-v)*f);
         const [bx,by]=project(view,...view.ball);

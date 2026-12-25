@@ -7,20 +7,15 @@ const clips = [
     "match": "阿根廷 vs 法国|Argentina vs France",
     "yaw": -1.09,
     "dist": 19,
-    "moment": 116,
-    "first": 0,
-    "frames": 158,
-    "fps": 25.0,
-    "sha256": "42be9e4d94cf616269665936279c6f6edb82a0b68dab77778a0dd6634c191518",
+    "moment": 833,
+    "first": 1,
+    "frames": 878,
+    "fps": 50.0,
+    "sha256": "f65539e34033a265b05f890989d733f51f7e763d328da9647c55ef2b0189c9ec",
     "estimated": [
-      77,
-      78,
-      111,
-      119,
-      120,
-      131,
-      132,
-      152
+      370, 565, 566, 567, 568, 569, 570, 571, 572, 573, 574,
+      575, 576, 577, 578, 579, 580, 581, 582, 583, 584, 585,
+      756, 757, 758, 759, 765, 824, 825, 839, 840, 842, 865
     ]
   },
   {
@@ -66,31 +61,6 @@ const clips = [
     ]
   },
   {
-    "id": "09",
-    "name": "高球反击|Counterattack",
-    "match": "阿根廷 vs 法国|Argentina vs France",
-    "yaw": -1.16,
-    "dist": 20,
-    "moment": 234,
-    "first": 0,
-    "frames": 274,
-    "fps": 25.0,
-    "sha256": "32505250ba90c1643be501972f3b94e1ab7d58edeaed8c61de38d3241186e2ae",
-    "estimated": [
-      159,
-      257,
-      258,
-      259,
-      260,
-      261,
-      262,
-      263,
-      264,
-      265,
-      266
-    ]
-  },
-  {
     "id": "10",
     "name": "中场凌空对传|Midfield volleys",
     "match": "拜仁 vs 切尔西|Bayern vs Chelsea",
@@ -107,7 +77,7 @@ const clips = [
   }
 ];
 const $ = id => document.getElementById(id);
-let fps = 25;
+let fps = clips[0].fps;
 const source = $('source'), movie = $('movie'), player = $('player');
 const layout = $('layout'), camera = $('camera');
 const renderers = {
@@ -152,6 +122,9 @@ let masterUrl, starting=false;
 const clip = () => clips[index];
 const assets = 'assets/clips/';
 const root = () => assets+clip().id;
+// The full attacking move replaces a shorter take under the same asset paths.
+const clipQuery = (c, fallback='') => c.id==='01' ? '?v='+c.sha256.slice(0,12) : fallback;
+const broadcastUrl = c => assets+c.id+'/videos/source.mp4'+clipQuery(c,'?v=masked1');
 const useMovie = () => layout.value==='wipe';
 const format = f => '0:'+String(Math.floor(f/fps)).padStart(2,'0');
 function updateEstimate() {
@@ -250,7 +223,7 @@ clips.forEach((c,i)=>{
   const b=document.createElement('button');
   b.className='card';
   b.innerHTML='<img alt=""><span></span>';
-  b.firstChild.src=assets+'thumbs/'+c.id+'.jpg?v=masked1';
+  b.firstChild.src=assets+'thumbs/'+c.id+'.jpg'+clipQuery(c,'?v=masked1');
   b.lastChild.dataset.t=c.name;
   b.onclick=()=>selectClip(i);
   $('gallery').append(b);
@@ -318,7 +291,7 @@ function loadScene() {
   if (location.protocol==='file:') return queueMicrotask(()=>failed());
   try {
     scene=new SoccerScene3D(canvas,{
-      web3dDir:path, ledUrl:clip().id==='10'?'':assets+'stadium/lusail_led.png',
+      web3dDir:path, assetQuery:clipQuery(clip()), ledUrl:clip().id==='10'?'':assets+'stadium/lusail_led.png',
       fps, mood:1, standsUrl:assets+'stadium/stands.png', defaultCam:{target:[0,0,1],yaw:clip().yaw,pitch:.32,dist:clip().dist},
       onReady() {
         if (scenePath!==path) return;
@@ -551,7 +524,7 @@ $('wipe').onkeydown=e=>{
 
 function applyView() {
   hold();
-  const url=root()+'/videos/source.mp4?v=masked1';
+  const url=broadcastUrl(clip());
   if (url!==masterUrl) {
     masterUrl=url;
     pendingSeek=currentFrame;
@@ -564,7 +537,7 @@ function applyView() {
   loadScene();
   scene?.setFrame(currentFrame);
   if (useMovie()) {
-    const url=root()+'/videos/'+renderers[renderer].file;
+    const url=root()+'/videos/'+renderers[renderer].file+clipQuery(clip());
     if (activeMovie!==url) {
       activeMovie=url;
       clearMovieWait();
