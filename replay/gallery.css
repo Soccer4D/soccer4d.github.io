@@ -143,12 +143,12 @@ canvas:active { cursor:grabbing }
 #seek::-webkit-slider-thumb { appearance:none; width:13px; height:13px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 3px #d6fb5430 }
 #seek::-moz-range-thumb { background:var(--accent); width:13px; height:13px; border:2px solid #173939; border-radius:50% }
 #rate { border:0; font-weight:600; padding:0 2px; text-align:center }
-.gallery { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:16px; margin-top:24px }
-.card { border-radius:11px; overflow:hidden; background:#0d2326; border:2px solid #193236; display:block; box-shadow:0 2px 4px #14273c17,0 4px 14px #14273c0d; font-size:14px; font-weight:600; transition:transform .2s,box-shadow .2s,border-color .2s }
+.gallery { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-top:24px }
+.card { border-radius:11px; overflow:hidden; background:#0d2326; border:2px solid #193236; display:flex; flex-direction:column; gap:0; box-shadow:0 2px 4px #14273c17,0 4px 14px #14273c0d; font-size:14px; font-weight:600; transition:transform .2s,box-shadow .2s,border-color .2s }
 .card:hover { transform:translateY(-3px); box-shadow:0 5px 18px #1a3c6429 }
 .card[aria-pressed=true] { border-color:var(--accent); color:var(--accent); box-shadow:0 0 0 2px #d6fb540b,0 4px 22px #b3ed4110 }
 .card img { width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:8px 8px 0 0 }
-.card span { display:block; padding:10px 3px; line-height:1.4 }
+.card span { display:grid; place-items:center; flex:1; width:100%; padding:10px 3px; line-height:1.4; text-wrap:balance }
 
 .player:is(:fullscreen,.expanded) { display:flex; flex-direction:column; justify-content:center; padding:0 16px; background:var(--night); color:white; border-radius:0; overflow:auto }
 .expanded { position:fixed; inset:0; z-index:10 }
@@ -259,8 +259,8 @@ footer .brand { font-size:19px }
   .card { font-size:12px }
   .player { padding:0 9px; border-radius:14px }
   .player-head { flex-wrap:wrap; gap:8px; padding:10px 0; min-height:0 }
-  .current { gap:8px }
-  .current strong { font-size:15px }
+  .current { gap:8px; min-width:0 }
+  .current strong { font-size:15px; text-wrap:balance; line-height:1.25 }
   .tools select { padding:4px 8px; min-height:30px }
   .transport { gap:5px; padding:0 2px; min-height:48px }
   #counter,.hint { display:none }

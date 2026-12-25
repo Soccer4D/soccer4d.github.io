@@ -77,15 +77,21 @@
   };
   $('reel-demo').onclick=()=>{
     cinema.close();
-    const id=['02','09','03'][shown];
-    if(clip().id!==id) selectClip(clips.findIndex(c=>c.id===id));
+    const {clip:id, frame:sourceFrame}=reels[shown].dataset;
+    const i=clips.findIndex(c=>c.id===id);
+    if(i<0) return;
+    if(clip().id!==id) selectClip(i);
+    if(sourceFrame!==undefined) {
+      seek(Number(sourceFrame)-clip().first);
+      setPlaying(true);
+    }
   };
 
   // The source, trajectory, filmstrip and graph share one presentation clock.
   const feed=$('field-feed'), selectors=all('.lab-select'), sliders=all('#lab .sync-time');
   const playButtons=all('#lab .sync-play'), outputs=all('.sync-frame');
   const mini=$('thumb-live');
-  let selected=clips.find(c=>c.id==='09'), frames=null, started=false, running=true;
+  let selected=clips[0], frames=null, started=false, running=true;
   let token=0, frame=0, videoTick=0;
   for(const select of selectors) {
     for(const [order,c] of clips.entries()) {
@@ -111,16 +117,18 @@
     $('lab-error').hidden=true;
     $('lab').setAttribute('aria-busy','true');
     feed.onerror=()=>{ if(key===token) fail(); };
-    feed.src=assets+c.id+'/videos/source.mp4?v=masked1';
-    feed.playbackRate=.25;
+    feed.src=broadcastUrl(c);
+    feed.defaultPlaybackRate=.25;
     feed.preload='auto';
     feed.load();
+    feed.playbackRate=.25;
     try {
-      const res=await fetch(assets+c.id+'/reviewed/data.json');
+      const res=await fetch(assets+c.id+'/reviewed/data.json'+clipQuery(c));
       if(!res.ok) throw Error('Missing reviewed frames');
       const data=await res.json();
       if(key!==token) return;
-      if(data.frames.length!==c.frames) throw Error('Frame count mismatch');
+      if(data.frames.length!==c.frames || !data.frames.every((f,i)=>
+          f.frameId===c.first+i && Math.abs(f.time-i/c.fps)<1e-5)) throw Error('Frame timing mismatch');
       frames=data.frames;
       buildStrip();
       initField();
@@ -209,7 +217,7 @@
       const pic=document.createElement('img'), name=document.createElement('span');
       b.type='button';
       b.dataset.offset=n;
-      pic.src=assets+selected.id+'/strip/'+i+'.jpg';
+      pic.src=assets+selected.id+'/strip/'+i+'.jpg'+clipQuery(selected);
       pic.alt='';
       name.textContent='F '+frames[n].frameId;
       b.append(pic,name);
@@ -281,7 +289,7 @@
     resetView();
   }
   function resetView() {
-    bearing=selected.id==='09'?-.19:.19;
+    bearing=selected===clips[0]?-.19:.19;
     elevation=.77;
     rebuildField();
   }
