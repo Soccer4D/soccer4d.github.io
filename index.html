@@ -7,10 +7,10 @@
   <meta name="description" content="Explore five football sequences in synchronized broadcast and interactive 3D views.">
   <link rel="icon" href="replay/mark.svg" type="image/svg+xml">
   <link rel="preload" href="replay/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="replay/gallery.css?v=mesh2">
+  <link rel="stylesheet" href="replay/gallery.css?v=blender1">
   <link rel="stylesheet" href="replay/lab.css?v=mesh2">
   <script defer src="replay/scene3d.js?v=mesh2"></script>
-  <script defer src="replay/gallery.js?v=mesh2"></script>
+  <script defer src="replay/gallery.js?v=blender1"></script>
   <script defer src="replay/intro.js"></script>
   <script defer src="replay/lab.js?v=mesh2"></script>
   <script defer src="replay/motion.js?v=mesh2"></script>
@@ -130,9 +130,14 @@
         <div class="player-head">
           <div class="current" aria-live="polite"><span id="num"></span><strong id="name"></strong><span id="match"></span></div>
           <div class="tools">
+            <div class="render-switch" role="group" data-label="对照画面渲染方式|Comparison renderer">
+              <button type="button" data-renderer="webgl" aria-pressed="true">WebGL</button>
+              <button type="button" data-renderer="v1" aria-pressed="false">Blender V1</button>
+              <button type="button" data-renderer="raytrace" aria-pressed="false" data-t="Blender 光追|Blender Ray Tracing">Blender 光追</button>
+            </div>
             <select id="layout" data-label="比较方式|Comparison mode">
-              <option value="wipe" data-t="原片 ↔ 渲染|Broadcast ↔ Render"></option>
-              <option value="duo" data-t="原片与 3D|Broadcast + 3D"></option>
+              <option value="wipe" data-t="原片 ↔ 渲染|Source ↔ Render"></option>
+              <option value="duo" data-t="原片与 3D|Source + 3D"></option>
               <option value="three" data-t="仅看 3D|3D only"></option>
             </select>
           </div>
