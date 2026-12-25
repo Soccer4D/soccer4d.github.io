@@ -112,6 +112,8 @@ const source = $('source'), movie = $('movie'), player = $('player');
 const layout = $('layout'), camera = $('camera');
 const renderers = {
   webgl: {file:'reviewed.mp4', name:'WebGL'},
+  v1: {file:'blender_v1.mp4', name:'Blender V1'},
+  raytrace: {file:'blender_raytrace.mp4', name:'Blender 光追|Blender Ray Tracing'}
 };
 let renderer='webgl';
 const renderButtons=[...document.querySelectorAll('[data-renderer]')];
