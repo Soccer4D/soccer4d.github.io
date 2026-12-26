@@ -16,7 +16,9 @@
   // The two full-length edits share one timeline. Only the chosen one is loaded.
   const film=$('project-video'), playFilm=$('film-play'), filmLink=$('film-fallback');
   const filmOptions=all('[data-video-lang]');
+  const filmPath=()=>'replay/film/soccer4d-'+film.lang;
   function startFilm() {
+    if (!film.hasAttribute('src')) film.src=filmPath()+'.mp4';
     film.controls=true;
     film.preload='auto';
     playFilm.hidden=true;
@@ -36,9 +38,10 @@
     }
     filmLink.hidden=true;
     playFilm.hidden=film.controls;
-    const path='replay/film/soccer4d-'+language;
-    film.poster=path+'.jpg';
-    film.src=path+'.mp4';
+    film.poster=filmPath()+'.jpg';
+    // Even preload="none" can fetch video on load(). Browse covers without a source.
+    if (!film.hasAttribute('src')) return;
+    film.src=filmPath()+'.mp4';
     film.load();
     // Before metadata, currentTime sets the new resource's playback start position.
     if (position>0) film.currentTime=position;
