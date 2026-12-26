@@ -13,56 +13,51 @@
   document.addEventListener('click',e=>{ if (!menu.contains(e.target)) toggleMenu(false); });
   document.addEventListener('keydown',e=>{ if(e.key==='Escape') toggleMenu(false); });
 
-  // The two full-length edits share one timeline. Only the chosen one is loaded.
-  const film=$('project-video'), playFilm=$('film-play'), filmLink=$('film-fallback');
-  const filmOptions=all('[data-video-lang]');
-  const filmPath=()=>'replay/film/soccer4d-'+film.lang;
-  function startFilm() {
-    if (!film.hasAttribute('src')) film.src=filmPath()+'.mp4';
-    film.controls=true;
-    film.preload='auto';
-    playFilm.hidden=true;
-    film.play().catch(error=>{
-      // A second language switch can interrupt an earlier play request.
-      if (error.name!=='AbortError' && !film.error) playFilm.hidden=false;
+  // Keep a deliberate pause separate from a temporary offscreen pause.
+  const film=$('project-video'), filmToggle=$('film-toggle'), filmLink=$('film-fallback');
+  let filmPaused=false;
+  function filmLabel() {
+    filmToggle.setAttribute('aria-label',t(filmPaused?'播放项目视频|Play project video':'暂停项目视频|Pause project video'));
+  }
+  function syncFilm() {
+    const visible=inView.has(film) && !document.hidden && !cinema.open;
+    film.autoplay=visible && !filmPaused;
+    filmLabel();
+    if (!visible) { film.pause(); return; }
+    const language=document.documentElement.lang==='en'?'en':'zh';
+    if (!film.hasAttribute('src') || film.lang!==language) {
+      // The two cuts share a timeline. Only request the visible language.
+      const position=film.currentTime;
+      const path='replay/film/soccer4d-'+language;
+      film.lang=language;
+      film.poster=path+'.jpg';
+      filmLink.hidden=true;
+      filmToggle.hidden=false;
+      film.muted=true;
+      film.src=path+'.mp4';
+      film.load();
+      if (position>0) film.currentTime=position;
+    }
+    if (filmPaused) { film.pause(); return; }
+    if (film.paused) film.play().catch(error=>{
+      if (error.name!=='NotAllowedError' || !film.paused) return;
+      filmPaused=true;
+      filmToggle.toggleAttribute('data-blocked',true);
+      filmLabel();
     });
   }
-  function chooseFilm(language) {
-    if (film.lang===language) return;
-    const resume=!film.paused && !film.ended;
-    const position=film.ended ? 0 : film.currentTime;
-    const rate=film.playbackRate;
-    film.lang=language;
-    for (const option of filmOptions) {
-      option.setAttribute('aria-pressed',String(option.dataset.videoLang===language));
-    }
-    filmLink.hidden=true;
-    playFilm.hidden=film.controls;
-    film.poster=filmPath()+'.jpg';
-    // Even preload="none" can fetch video on load(). Browse covers without a source.
-    if (!film.hasAttribute('src')) return;
-    film.src=filmPath()+'.mp4';
-    film.load();
-    // Before metadata, currentTime sets the new resource's playback start position.
-    if (position>0) film.currentTime=position;
-    film.playbackRate=rate;
-    if (resume) startFilm();
-  }
-  playFilm.onclick=()=>{
-    startFilm();
-    film.focus({preventScroll:true});
+  filmToggle.onclick=()=>{
+    filmPaused=!filmPaused;
+    filmToggle.removeAttribute('data-blocked');
+    syncFilm();
   };
   film.onerror=()=>{
-    playFilm.hidden=true;
+    filmToggle.hidden=true;
     filmLink.href=film.src;
     filmLink.hidden=false;
   };
-  for (const option of filmOptions) option.onclick=()=>chooseFilm(option.dataset.videoLang);
-  // A local override leaves the rest of the page in the visitor's chosen language.
-  new MutationObserver(()=>chooseFilm(document.documentElement.lang==='en'?'en':'zh'))
-    .observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 
-  // Only decode the short films that can be seen.
+  // Only decode films that can be seen.
   const cinema=$('cinema'), feature=$('feature'), reels=all('.reel');
   const inView=new Set();
   const observe=new IntersectionObserver(entries=>{
@@ -76,6 +71,7 @@
     if (v.paused) v.play().catch(()=>{});
   }
   function scheduleMovies() {
+    syncFilm();
     if (inView.has($('teaser')) && !cinema.open && !document.hidden) playVideo($('teaser'));
     else $('teaser').pause();
     for (const reel of reels) {
@@ -95,7 +91,6 @@
   document.addEventListener('visibilitychange',scheduleMovies);
   let shown=0;
   function openFilm(n) {
-    film.pause();
     shown=(n+reels.length)%reels.length;
     const el=reels[shown], v=el.querySelector('video');
     $('cinema-title').dataset.t=el.querySelector('strong span').dataset.t;
@@ -201,7 +196,10 @@
     $('team-a').textContent=t(teams[0]); $('team-b').textContent=t(teams[1]);
     if(frames) showFrame(frame);
   }
-  new MutationObserver(refreshLabels).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  new MutationObserver(()=>{
+    refreshLabels();
+    syncFilm();
+  }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   function cancelTick() {
     if(feed.cancelVideoFrameCallback) feed.cancelVideoFrameCallback(videoTick);
     else cancelAnimationFrame(videoTick);
@@ -526,5 +524,5 @@
   }
   new ResizeObserver(()=>{ rebuildField(); drawChart(); }).observe(map);
   new ResizeObserver(drawChart).observe(chart);
-  for (const el of [...reels,$('lab'),$('teaser')]) observe.observe(el);
+  for (const el of [...reels,$('lab'),$('teaser'),film]) observe.observe(el);
 })();
