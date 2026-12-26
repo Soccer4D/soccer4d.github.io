@@ -52,12 +52,25 @@ header :is(button,a):hover,nav a[aria-current] { color:var(--signal) }
 h1 { font-size:clamp(60px,6.25vw,92px); font-weight:755; line-height:1.05; letter-spacing:-.05em }
 h1 span { color:var(--signal) }
 .paper-title { margin-top:21px; color:#d2dedd; font-size:clamp(18px,1.62vw,24px); font-weight:425; letter-spacing:-.024em; line-height:1.46 }
-.resources { display:flex; gap:12px; margin-top:32px }
-.resources a { color:white; font-size:15px; font-weight:580; border:1px solid #96b7b469; border-radius:10px; padding:0 21px; min-height:45px; background:#c5e1dc0a }
+.resources { display:flex; flex-wrap:wrap; container-type:inline-size; gap:clamp(6px, .8vw, 10px); margin-top:32px }
+.resources a { color:white; font-size:15px; font-weight:580; border:1px solid #96b7b469; border-radius:10px; padding:0 14px; min-height:45px; background:#c5e1dc0a; white-space:nowrap }
 .resources a:first-child { color:#102120; background:var(--signal); border-color:var(--signal); font-weight:665 }
 .resources a:first-child:hover { background:#e1ff80; box-shadow:0 0 28px #c6fe4424 }
 .resources a:not(:first-child):hover { border-color:#e6ffdf; background:#f2ffed19 }
 .resources svg { width:19px; height:19px }
+@container (max-width:432px) {
+  .resources a { padding-inline:10px; gap:6px; font-size:14px }
+  .resources svg { width:16px; height:16px }
+}
+@container (max-width:388px) {
+  .resources a { padding-inline:8px; gap:5px; font-size:13px }
+}
+@container (max-width:348px) {
+  .resources svg { display:none }
+}
+@container (max-width:282px) {
+  .resources a { padding-inline:6px; font-size:12px }
+}
 /* Keep graphics continuous across the edges of the 16:9 movie. */
 #sequence { position:relative; margin:0; padding-bottom:29px; color:#eef8f6; min-width:0 }
 #teaser { width:112%; margin-inline:-6%; aspect-ratio:16/9; object-fit:contain; display:block; pointer-events:none; mask-image:linear-gradient(90deg,transparent,#000 13% 85%,transparent),linear-gradient(0deg,transparent,#000 20% 92%,transparent); mask-composite:intersect }
@@ -204,7 +217,7 @@ footer .brand { font-size:19px }
   h1 { font-size:clamp(58px,8.6vh,76px) }
   .paper-title { font-size:20px; margin-top:16px }
   .resources { margin-top:25px }
-  .resources a { min-height:41px; padding-inline:18px; font-size:14px }
+  .resources a { min-height:41px }
   #teaser { width:106%; margin-inline:-3% }
   #sequence { padding-bottom:22px }
   #interactive-examples { padding-block:29px 38px }
@@ -220,8 +233,7 @@ footer .brand { font-size:19px }
   .chapters button { font-size:12px; gap:5px }
   .chapters button small { font-size:10px }
   #sequence-caption { gap:14px }
-  .resources a { padding-inline:15px; min-height:40px; font-size:14px }
-  .resources { gap:10px }
+  .resources a { min-height:40px }
 }
 
 @media (max-width:1000px) {
@@ -249,8 +261,7 @@ footer .brand { font-size:19px }
   .abstract .wrap { padding:30px 34px 35px }
 }
 @media (max-width:800px) {
-  .resources a { padding-inline:12px; font-size:13px; min-height:37px }
-  .resources svg { width:16px; height:16px }
+  .resources a { min-height:37px }
   .chapters { gap:9px }
   .chapters button { font-size:11px }
   #sequence-caption { gap:12px }
@@ -271,7 +282,7 @@ footer .brand { font-size:19px }
   .hero-content { grid-template-columns:1fr; max-width:610px }
   .intro-copy { padding:32px 0 12px; text-align:center }
   .resources { justify-content:center; margin-top:19px }
-  .resources a { padding-inline:18px; min-height:39px; font-size:14px }
+  .resources a { min-height:39px }
   .paper-title { font-size:clamp(16px,3.7vw,19px); line-height:1.38; margin-top:12px }
   h1 { font-size:clamp(49px,10vw,62px) }
   #sequence { padding-bottom:53px }
