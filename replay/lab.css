@@ -10,8 +10,8 @@
 #demo-title:before { background:var(--accent); box-shadow:9px 0 0 #76d8be72 }
 .lab-title p,.lab-foot p,.reel-desc { font-size:14px; color:var(--soft); line-height:1.65; text-wrap:pretty }
 #abilities { background:linear-gradient(180deg,#040e12,#081a1d 78%,#08191d); padding:0 0 clamp(42px,4.5vw,76px) }
-#video .wrap,#abilities .wrap { border-top:1px solid var(--rule); padding-top:clamp(24px,2.5vw,40px) }
-#video { padding-bottom:clamp(32px,4vw,58px) }
+#abilities .wrap { border-top:1px solid var(--rule); padding-top:clamp(24px,2.5vw,40px) }
+#video .wrap { padding-bottom:clamp(32px,4vw,58px); border-bottom:1px solid var(--line) }
 .film-stage { position:relative; overflow:hidden; isolation:isolate; border-radius:17px; background:#061316 }
 .film-stage:after { content:""; position:absolute; inset:0; border:1px solid #bce5dc30; border-radius:inherit; pointer-events:none }
 #project-video { display:block; width:100%; aspect-ratio:16/9; object-fit:contain; background:#040e12; cursor:pointer; touch-action:manipulation }
@@ -180,7 +180,7 @@ body:has(#cinema[open]) { overflow:hidden }
 #lab canvas { object-fit:fill }
 /* A continuous dark stage from the paper abstract to the pitch. */
 .abstract { padding-block:clamp(34px,4.2vw,70px) 0; background:var(--night) }
-.abstract .wrap { max-width:1200px; padding:0 0 clamp(32px,4vw,57px); background:transparent; border:0; border-bottom:1px solid var(--line); border-radius:0; box-shadow:none; display:grid; grid-template-columns:24% minmax(0,1fr) }
+.abstract .wrap { max-width:1200px; padding:0 0 clamp(24px,2.5vw,40px); background:transparent; border:0; border-radius:0; box-shadow:none; display:grid; grid-template-columns:24% minmax(0,1fr) }
 .abstract h2 { grid-row:1/4; text-align:left; padding-right:12px; font-size:clamp(30px,2.45vw,38px); display:flex; gap:14px; align-items:baseline }
 .abstract h2:before { content:""; width:6px; height:.74em; margin-inline:4px 7px; transform:skew(-19deg); background:var(--accent); box-shadow:9px 0 0 #76d8be72 }
 .abstract p { grid-column:2; line-height:1.8; text-wrap:pretty; color:#b9cecb }
