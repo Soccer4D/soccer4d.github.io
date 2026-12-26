@@ -84,14 +84,14 @@
       const position=film.currentTime;
       const path='replay/film/soccer4d-'+language;
       film.lang=language;
-      film.poster=path+'.jpg';
+      film.poster=path+'.jpg?v=film2';
       filmLink.hidden=true;
       filmToggle.disabled=false;
       filmSeek.disabled=true;
       filmTrack.style.backgroundImage='none';
       preview.hidden=true;
       film.muted=true;
-      film.src=path+'.mp4';
+      film.src=path+'.mp4?v=film2';
       film.load();
       if (position>0) film.currentTime=position;
     }
