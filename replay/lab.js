@@ -13,15 +13,69 @@
   document.addEventListener('click',e=>{ if (!menu.contains(e.target)) toggleMenu(false); });
   document.addEventListener('keydown',e=>{ if(e.key==='Escape') toggleMenu(false); });
 
-  // Keep a deliberate pause separate from a temporary offscreen pause.
+  // A user's pause survives a drag, a language change and a trip offscreen.
   const film=$('project-video'), filmToggle=$('film-toggle'), filmLink=$('film-fallback');
-  let filmPaused=false;
+  const filmSeek=$('film-seek'), filmTrack=$('film-track'), preview=$('film-preview');
+  const elapsed=$('film-elapsed'), total=$('film-total');
+  let filmPaused=false, dragId=null, pendingPreview=null, filmTick=0;
+  function clock(seconds) {
+    return [Math.floor(seconds/60),Math.floor(seconds%60)].map(n=>String(n).padStart(2,'0')).join(':');
+  }
+  function showPosition(seconds) {
+    if (!Number.isFinite(film.duration) || !film.duration) return;
+    const at=clamp(seconds,0,film.duration);
+    filmSeek.value=at;
+    filmTrack.style.setProperty('--played',100*at/film.duration+'%');
+    const stamp=at>=film.duration-.002?total.textContent:clock(at);
+    if (elapsed.textContent!==stamp) elapsed.textContent=stamp;
+    const text=stamp+t('，共 | of ')+total.textContent;
+    if (filmSeek.getAttribute('aria-valuetext')!==text) filmSeek.setAttribute('aria-valuetext',text);
+  }
+  // Draw actual buffered regions, including gaps left by range requests.
+  function showBuffer() {
+    const ranges=film.buffered, stops=[];
+    if (Number.isFinite(film.duration) && film.duration>0) {
+      for (let i=0; i<ranges.length; i++) {
+        const a=100*ranges.start(i)/film.duration+'%', b=100*ranges.end(i)/film.duration+'%';
+        stops.push(`transparent ${a},#5b807a ${a} ${b},transparent ${b}`);
+      }
+    }
+    filmTrack.style.backgroundImage=stops.length?'linear-gradient(to right,'+stops.join(',')+')':'none';
+  }
+  function followFilm() {
+    cancelAnimationFrame(filmTick);
+    if (dragId!==null) return;
+    showPosition(film.currentTime);
+    if (!film.paused && !film.seeking && film.readyState>=3) filmTick=requestAnimationFrame(followFilm);
+  }
+  film.onloadedmetadata=()=>{
+    filmSeek.max=film.duration;
+    filmSeek.disabled=false;
+    total.textContent=clock(Math.round(film.duration));
+    showBuffer();
+    followFilm();
+  };
+  film.onprogress=showBuffer;
+  film.onplaying=film.onpause=followFilm;
+  film.onseeked=()=>{
+    // If a move arrived during a decode, show the latest requested frame even
+    // when the pointer is now resting on the timeline.
+    if (dragId!==null && pendingPreview!==null && !film.seeking) {
+      film.currentTime=pendingPreview;
+      pendingPreview=null;
+    } else followFilm();
+  };
   function filmLabel() {
-    filmToggle.setAttribute('aria-label',t(filmPaused?'播放项目视频|Play project video':'暂停项目视频|Pause project video'));
+    const action=t(filmPaused?'播放项目视频|Play project video':'暂停项目视频|Pause project video');
+    if (filmToggle.getAttribute('aria-label')!==action || !filmToggle.firstChild) {
+      filmToggle.setAttribute('aria-label',action);
+      filmToggle.innerHTML=icon(filmPaused?'play':'pause');
+    }
+    filmSeek.setAttribute('aria-label',t('视频进度|Video position'));
   }
   function syncFilm() {
     const visible=inView.has(film) && !document.hidden && !cinema.open;
-    film.autoplay=visible && !filmPaused;
+    film.autoplay=visible && !filmPaused && dragId===null;
     filmLabel();
     if (!visible) { film.pause(); return; }
     const language=document.documentElement.lang==='en'?'en':'zh';
@@ -32,29 +86,86 @@
       film.lang=language;
       film.poster=path+'.jpg';
       filmLink.hidden=true;
-      filmToggle.hidden=false;
+      filmToggle.disabled=false;
+      filmSeek.disabled=true;
+      filmTrack.style.backgroundImage='none';
+      preview.hidden=true;
       film.muted=true;
       film.src=path+'.mp4';
       film.load();
       if (position>0) film.currentTime=position;
     }
-    if (filmPaused) { film.pause(); return; }
+    if (!film.autoplay) { film.pause(); return; }
     if (film.paused) film.play().catch(error=>{
       if (error.name!=='NotAllowedError' || !film.paused) return;
       filmPaused=true;
-      filmToggle.toggleAttribute('data-blocked',true);
       filmLabel();
     });
   }
-  filmToggle.onclick=()=>{
+  film.onclick=filmToggle.onclick=()=>{
     filmPaused=!filmPaused;
-    filmToggle.removeAttribute('data-blocked');
     syncFilm();
   };
   film.onerror=()=>{
-    filmToggle.hidden=true;
+    filmToggle.disabled=filmSeek.disabled=true;
     filmLink.href=film.src;
     filmLink.hidden=false;
+  };
+  // The rail and the native thumb share the same inset at both endpoints.
+  function pointFilm(event) {
+    if (filmSeek.disabled || (dragId!==null && event.pointerId!==dragId)) return;
+    const track=filmTrack.getBoundingClientRect();
+    const fraction=clamp((event.clientX-track.left)/track.width,0,1);
+    const seconds=fraction*film.duration;
+    preview.style.setProperty('--at',fraction*100+'%');
+    preview.textContent=fraction===1?total.textContent:clock(seconds);
+    preview.hidden=false;
+    if (dragId!==null) {
+      showPosition(seconds);
+      // Avoid a backlog of decoder seeks while dragging on slow connections.
+      pendingPreview=film.seeking ? seconds : null;
+      if (!film.seeking) film.currentTime=seconds;
+    }
+  }
+  filmSeek.onpointerdown=event=>{
+    if (filmSeek.disabled || !event.isPrimary || event.button!==0) return;
+    event.preventDefault();
+    filmSeek.focus({preventScroll:true});
+    dragId=event.pointerId;
+    filmSeek.setPointerCapture(dragId);
+    filmSeek.toggleAttribute('data-dragging',true);
+    film.autoplay=false;
+    film.pause();
+    pointFilm(event);
+  };
+  filmSeek.onpointermove=pointFilm;
+  filmSeek.onpointerleave=()=>{ if (dragId===null) preview.hidden=true; };
+  filmSeek.onpointerup=filmSeek.onpointercancel=filmSeek.onlostpointercapture=event=>{
+    if (event.pointerId!==dragId) return;
+    if (event.type==='pointerup') pointFilm(event);
+    dragId=null;
+    pendingPreview=null;
+    filmSeek.removeAttribute('data-dragging');
+    preview.hidden=true;
+    if (!filmSeek.disabled) film.currentTime=filmSeek.valueAsNumber;
+    syncFilm();
+  };
+  function seekFilm(seconds) {
+    if (dragId!==null || filmSeek.disabled) return;
+    preview.hidden=true;
+    showPosition(seconds);
+    film.currentTime=filmSeek.valueAsNumber;
+  }
+  filmSeek.oninput=()=>seekFilm(filmSeek.valueAsNumber);
+  filmSeek.onkeydown=event=>{
+    const step=event.shiftKey ? .1 : 1;
+    const delta={ArrowLeft:-step,ArrowRight:step,ArrowDown:-step,ArrowUp:step,PageDown:-5,PageUp:5}[event.key];
+    if (event.key===' ' || event.key==='Enter') { if (!event.repeat) filmToggle.click(); }
+    else if (event.key==='Home') seekFilm(0);
+    else if (event.key==='End') seekFilm(film.duration);
+    else if (delta!==undefined) seekFilm(film.currentTime+delta);
+    else return;
+    event.preventDefault();
   };
 
   // Only decode films that can be seen.

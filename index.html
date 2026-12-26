@@ -8,11 +8,11 @@
   <link rel="icon" href="replay/mark.svg" type="image/svg+xml">
   <link rel="preload" href="replay/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="replay/gallery.css?v=styles1">
-  <link rel="stylesheet" href="replay/lab.css?v=loop1">
+  <link rel="stylesheet" href="replay/lab.css?v=timeline1">
   <script defer src="replay/scene3d.js?v=styles1"></script>
   <script defer src="replay/gallery.js?v=styles1"></script>
   <script defer src="replay/intro.js"></script>
-  <script defer src="replay/lab.js?v=loop1"></script>
+  <script defer src="replay/lab.js?v=timeline1"></script>
   <script defer src="replay/motion.js?v=full1"></script>
 </head>
 <body id="top">
@@ -68,14 +68,23 @@
     </section>
     <section id="video" class="night" aria-labelledby="video-title">
       <div class="wrap">
-        <div class="lab-title">
-          <h2 id="video-title" data-t="项目视频|Project Video">Project Video</h2>
-        </div>
+        <span id="video-title" hidden data-t="项目视频|Project Video">Project Video</span>
         <div class="film-stage">
           <video id="project-video" autoplay muted loop playsinline preload="none" lang="en"
                  aria-labelledby="video-title" poster="replay/film/soccer4d-en.jpg"></video>
-          <button type="button" id="film-toggle" aria-controls="project-video" aria-label="Pause project video"></button>
           <a id="film-fallback" hidden data-t="直接打开视频|Open video file">Open video file</a>
+          <div class="film-controls" role="group" aria-labelledby="video-title">
+            <button type="button" id="film-toggle" aria-controls="project-video" aria-label="Pause project video"></button>
+            <div class="film-timeline">
+              <span id="film-track" aria-hidden="true"></span>
+              <input type="range" id="film-seek" min="0" max="1" step="any" value="0" disabled
+                     aria-label="Video position" aria-controls="project-video">
+              <span id="film-preview" hidden aria-hidden="true"></span>
+            </div>
+            <span class="film-clock" aria-hidden="true">
+              <span id="film-elapsed">00:00</span><span class="film-slash">/</span><span id="film-total">--:--</span>
+            </span>
+          </div>
         </div>
       </div>
     </section>
