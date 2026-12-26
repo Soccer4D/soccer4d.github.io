@@ -13,6 +13,55 @@
   document.addEventListener('click',e=>{ if (!menu.contains(e.target)) toggleMenu(false); });
   document.addEventListener('keydown',e=>{ if(e.key==='Escape') toggleMenu(false); });
 
+  // The two full-length edits share one timeline. Only the chosen one is loaded.
+  const film=$('project-video'), playFilm=$('film-play'), filmLink=$('film-fallback');
+  const filmOptions=all('[data-video-lang]');
+  const filmPath=()=>'replay/film/soccer4d-'+film.lang;
+  function startFilm() {
+    if (!film.hasAttribute('src')) film.src=filmPath()+'.mp4';
+    film.controls=true;
+    film.preload='auto';
+    playFilm.hidden=true;
+    film.play().catch(error=>{
+      // A second language switch can interrupt an earlier play request.
+      if (error.name!=='AbortError' && !film.error) playFilm.hidden=false;
+    });
+  }
+  function chooseFilm(language) {
+    if (film.lang===language) return;
+    const resume=!film.paused && !film.ended;
+    const position=film.ended ? 0 : film.currentTime;
+    const rate=film.playbackRate;
+    film.lang=language;
+    for (const option of filmOptions) {
+      option.setAttribute('aria-pressed',String(option.dataset.videoLang===language));
+    }
+    filmLink.hidden=true;
+    playFilm.hidden=film.controls;
+    film.poster=filmPath()+'.jpg';
+    // Even preload="none" can fetch video on load(). Browse covers without a source.
+    if (!film.hasAttribute('src')) return;
+    film.src=filmPath()+'.mp4';
+    film.load();
+    // Before metadata, currentTime sets the new resource's playback start position.
+    if (position>0) film.currentTime=position;
+    film.playbackRate=rate;
+    if (resume) startFilm();
+  }
+  playFilm.onclick=()=>{
+    startFilm();
+    film.focus({preventScroll:true});
+  };
+  film.onerror=()=>{
+    playFilm.hidden=true;
+    filmLink.href=film.src;
+    filmLink.hidden=false;
+  };
+  for (const option of filmOptions) option.onclick=()=>chooseFilm(option.dataset.videoLang);
+  // A local override leaves the rest of the page in the visitor's chosen language.
+  new MutationObserver(()=>chooseFilm(document.documentElement.lang==='en'?'en':'zh'))
+    .observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+
   // Only decode the short films that can be seen.
   const cinema=$('cinema'), feature=$('feature'), reels=all('.reel');
   const inView=new Set();
@@ -46,6 +95,7 @@
   document.addEventListener('visibilitychange',scheduleMovies);
   let shown=0;
   function openFilm(n) {
+    film.pause();
     shown=(n+reels.length)%reels.length;
     const el=reels[shown], v=el.querySelector('video');
     $('cinema-title').dataset.t=el.querySelector('strong span').dataset.t;

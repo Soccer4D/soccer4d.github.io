@@ -81,14 +81,14 @@ let fps = clips[0].fps;
 const source = $('source'), movie = $('movie'), player = $('player');
 const layout = $('layout'), camera = $('camera');
 const renderers = {
-  webgl: {file:'reviewed.mp4', name:'WebGL'},
-  v1: {file:'blender_v1.mp4', name:'Blender V1'},
-  raytrace: {file:'blender_raytrace.mp4', name:'Blender 光追|Blender Ray Tracing'}
+  webgl: {file:'reviewed.mp4', mood:0},
+  v1: {file:'blender_v1.mp4', mood:1},
+  raytrace: {file:'blender_raytrace.mp4', mood:2}
 };
 let renderer='webgl';
 const renderButtons=[...document.querySelectorAll('[data-renderer]')];
-const preference = localStorage.getItem('soccer4d.lang') || navigator.language;
-let lang = preference.startsWith('zh') ? 0 : 1;
+// Each visit starts in English. Language changes stay within this page.
+let lang = 1;
 const t = (s) => s.split('|')[lang] || s;
 const icons = {
   demo:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M10 8l6 4-6 4Z',
@@ -171,9 +171,10 @@ function updateTitle() {
   $('name').textContent = t(clip().name);
   $('match').textContent = t(clip().match);
   $('clip-info').textContent = clip().frames+t(' 帧| frames')+'  ·  '+clip().fps+' fps';
-  $('film').textContent = t(renderers[renderer].name);
   for (const btn of renderButtons) {
-    btn.setAttribute('aria-pressed',useMovie() && btn.dataset.renderer===renderer);
+    const selected=btn.dataset.renderer===renderer;
+    btn.setAttribute('aria-pressed',selected);
+    if (selected) $('film').textContent=btn.textContent;
   }
   $('leftTag').textContent = t('转播原片|Broadcast');
   $('caveat').textContent = clip().id==='02' ? t('第 163–166 帧缺少门将模型。|Goalkeeper model missing in frames 163–166.') : '';
@@ -200,7 +201,6 @@ function localize() {
 }
 $('lang').onclick = () => {
   lang = 1-lang;
-  localStorage.setItem('soccer4d.lang',lang?'en':'zh');
   localize();
 };
 const links=[...document.querySelectorAll('nav a')];
@@ -292,7 +292,7 @@ function loadScene() {
   try {
     scene=new SoccerScene3D(canvas,{
       web3dDir:path, assetQuery:clipQuery(clip()), ledUrl:clip().id==='10'?'':assets+'stadium/lusail_led.png',
-      fps, mood:1, standsUrl:assets+'stadium/stands.png', defaultCam:{target:[0,0,1],yaw:clip().yaw,pitch:.32,dist:clip().dist},
+      fps, mood:renderers[renderer].mood, standsUrl:assets+'stadium/stands.png', defaultCam:{target:[0,0,1],yaw:clip().yaw,pitch:.32,dist:clip().dist},
       onReady() {
         if (scenePath!==path) return;
         scene.visible=viewerVisible;
@@ -560,14 +560,20 @@ function applyView() {
 }
 for (const btn of renderButtons) {
   btn.onclick=()=>{
-    // Switching the left recording never replaces the live scene or the master clock.
     const next=btn.dataset.renderer;
-    if (next===renderer && useMovie() && !movie.error) return;
+    if (next===renderer && !(useMovie() && movie.error)) return;
     renderer=next;
+    // Restyle the current frame in place, including while paused or loading.
+    scene?.setMood(renderers[renderer].mood);
+    if (!useMovie()) {
+      updateTitle();
+      return;
+    }
     if (movie.error) activeMovie=null;
-    layout.value='wipe';
-    wipeTime=.85;
-    setWipe(wipePosition(wipeTime));
+    if (autoWipe) {
+      wipeTime=.85;
+      setWipe(wipePosition(wipeTime));
+    }
     applyView();
   };
 }
