@@ -8,11 +8,11 @@
   <link rel="icon" href="replay/mark.svg" type="image/svg+xml">
   <link rel="preload" href="replay/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="replay/gallery.css?v=styles1">
-  <link rel="stylesheet" href="replay/lab.css?v=film1">
+  <link rel="stylesheet" href="replay/lab.css?v=loop1">
   <script defer src="replay/scene3d.js?v=styles1"></script>
   <script defer src="replay/gallery.js?v=styles1"></script>
   <script defer src="replay/intro.js"></script>
-  <script defer src="replay/lab.js?v=film2"></script>
+  <script defer src="replay/lab.js?v=loop1"></script>
   <script defer src="replay/motion.js?v=full1"></script>
 </head>
 <body id="top">
@@ -70,21 +70,11 @@
       <div class="wrap">
         <div class="lab-title">
           <h2 id="video-title" data-t="项目视频|Project Video">Project Video</h2>
-          <div class="film-languages" role="group" data-label="视频语言|Video language">
-            <button type="button" lang="en" data-video-lang="en" aria-controls="project-video" aria-pressed="true">English</button>
-            <button type="button" lang="zh-CN" data-video-lang="zh" aria-controls="project-video" aria-pressed="false">中文</button>
-          </div>
         </div>
         <div class="film-stage">
-          <video id="project-video" playsinline preload="none" lang="en"
+          <video id="project-video" autoplay muted loop playsinline preload="none" lang="en"
                  aria-labelledby="video-title" poster="replay/film/soccer4d-en.jpg"></video>
-          <button type="button" id="film-play" aria-controls="project-video" data-label="播放项目视频|Play project video">
-            <span class="film-cta">
-              <span class="film-icon" data-icon="play"></span>
-              <span data-t="播放视频|Play video">Play video</span>
-              <span class="film-duration">1:00</span>
-            </span>
-          </button>
+          <button type="button" id="film-toggle" aria-controls="project-video" aria-label="Pause project video"></button>
           <a id="film-fallback" hidden data-t="直接打开视频|Open video file">Open video file</a>
         </div>
       </div>
