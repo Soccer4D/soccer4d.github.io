@@ -21,7 +21,7 @@ in vec3 v_worldPos;
 in vec2 v_uv;
 uniform sampler2D u_pitchTex;
 uniform float u_useRealTex;
-uniform float u_mood; // 0 = webgl bright, 1 = blender_v1 stadium, 2 = raytrace cinema
+uniform float u_mood; // 0 = broadcast texture, 1 = standard, 2 = cinematic
 out vec4 fragColor;
 
 float hash21(vec2 p) {
@@ -60,7 +60,8 @@ float pitchLineMask(vec2 p, float lw) {
 void main() {
   vec2 p = v_worldPos.xy;
   float lm = pitchLineMask(p, 0.055);
-  bool inPitch = abs(p.x) <= 52.5 && abs(p.y) <= 34.0;
+  float edge = max(abs(p.x) - 52.5, abs(p.y) - 34.0);
+  float footprint = max(length(dFdx(p)), length(dFdy(p)));
   float grain = (vnoise(p * 3.8) - 0.5) * 0.55 + (vnoise(p * 14.0) - 0.5) * 0.45;
   vec3 col;
 
@@ -71,29 +72,26 @@ void main() {
     float distEdge = max(max(abs(p.x) - 53.0, abs(p.y) - 34.5), 0.0);
     col *= mix(1.0, 0.65, smoothstep(0.0, 4.0, distEdge));
   } else {
-    float stripe = mod(floor((p.x + 52.5) / 5.8333), 2.0);
-    if (!inPitch) {
-      vec2 uv = vec2(0.5) + p * vec2(1.0/112.0, -1.0/76.0);
-      float edge = max(abs(p.x) - 52.5, abs(p.y) - 34.0);
-      col = mix(texture(u_pitchTex, uv).rgb * 0.90, vec3(0.095,0.17,0.135), smoothstep(1.2, 6.0, edge));
-    } else if (u_mood > 1.5) {
-      // Cinema raytrace rich grass blade texture
-      float tuft = (vnoise(p * 28.0) - 0.5) * 0.08 + (vnoise(p * 6.5) - 0.5) * 0.04;
-      vec3 cDark  = vec3(0.115, 0.245, 0.105);
-      vec3 cLight = vec3(0.165, 0.315, 0.132);
-      col = mix(cDark, cLight, stripe) + vec3(0.55, 1.0, 0.45) * tuft;
-      // Subtle stadium floodlight falloff near corners
-      float vig = 1.0 - 0.14 * smoothstep(32.0, 62.0, length(p * vec2(0.75, 1.0)));
-      col *= vig;
+    // Match the 18 mowing bands of the Cycles pitch in world coordinates.
+    float phase = sin((p.x + 52.5) * (18.0 * 3.141593 / 105.0));
+    float aa = max(fwidth(phase) * 0.5, 0.001);
+    float stripe = 1.0 - smoothstep(-aa, aa, phase);
+    vec2 bank = (abs(p) - vec2(34.0, 16.0)) / vec2(27.0, 20.0);
+    float pool = exp(-dot(bank,bank));
+    if (u_mood > 1.5) {
+      // Filter the fine blades at distance so the turf stays still as the camera moves.
+      float clumps = vnoise(p * vec2(3.4, 5.8)) - 0.5;
+      float blades = (vnoise(p * vec2(34.0, 19.0)) - 0.5) *
+                     (1.0 - smoothstep(0.018, 0.095, footprint));
+      col = mix(vec3(0.204,0.283,0.178), vec3(0.269,0.389,0.226), stripe);
+      col += vec3(0.88,1.0,0.78) * (0.092 * clumps + 0.115 * grain + 0.135 * blades);
+      col += vec3(0.10,0.094,0.091) * pool;
     } else {
-      // Use the shot-specific turf, shading it lightly along the mowing direction.
-      vec3 cDark  = vec3(0.145, 0.305, 0.140);
-      vec3 cLight = vec3(0.205, 0.385, 0.178);
-      vec3 sampled = texture(u_pitchTex, vec2(0.5) + p * vec2(1.0/112.0, -1.0/76.0)).rgb;
-      col = mix(mix(cDark, cLight, stripe), sampled, 0.86 * u_useRealTex);
-      col += vec3(0.027, 0.048, 0.023) * grain;
+      col = mix(vec3(0.225,0.304,0.177), vec3(0.278,0.405,0.202), stripe);
+      col += vec3(0.115,0.106,0.114) * pool + 0.022 * grain;
     }
-    col = mix(col, vec3(0.92, 0.94, 0.91), lm * 0.90);
+    col *= 1.0 - 0.35 * smoothstep(0.0, 3.5, edge);
+    col = mix(col, vec3(0.97, 0.96, 0.92), lm * 0.95);
   }
   fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
@@ -113,17 +111,35 @@ void main() {
 precision highp float;
 in vec2 v_uv;
 uniform sampler2D u_tex;
-uniform float u_bright;
+uniform float u_mood;
+uniform bool u_stands;
 out vec4 fragColor;
 void main() {
-  vec3 c = texture(u_tex, v_uv).rgb * u_bright;
-  if (u_bright > 1.5) {
+  vec3 c;
+  if (u_stands) {
     // Two terraces. Filter high frequencies when the view is oblique.
     vec2 uv = vec2(v_uv.x, v_uv.y * 2.0);
     vec3 seats = textureGrad(u_tex, fract(uv), dFdx(uv)*1.65, dFdy(uv)*1.65).rgb;
-    vec3 crowd = vec3(0.065,0.085,0.125) + 1.85 * seats;
-    float rail = 1.0 - smoothstep(0.015, 0.025, abs(v_uv.y - 0.50));
-    c = mix(crowd, vec3(0.16,0.20,0.27), rail);
+    if (u_mood < 0.5) {
+      vec3 crowd = vec3(0.065,0.085,0.125) + 1.85 * seats;
+      float rail = 1.0 - smoothstep(0.015, 0.025, abs(v_uv.y - 0.50));
+      c = mix(crowd, vec3(0.16,0.20,0.27), rail);
+    } else {
+      float cinema = step(1.5, u_mood);
+      vec3 ambient = mix(vec3(0.014,0.021,0.033), vec3(0.098,0.100,0.112), cinema);
+      c = ambient + seats * (1.15 + 0.16 * cinema);
+      // The Cycles stadium has a warm fascia at 11–12 m and a cinema roof light at 29 m.
+      float z = (1.0 - v_uv.y) * 30.2;
+      float w = max(fwidth(z) * 0.5, 0.015);
+      float d = abs(z - 11.5);
+      float band = 1.0 - smoothstep(0.50 - w, 0.50 + w, d);
+      float strip = smoothstep(29.0 - w, 29.0 + w, z);
+      c = mix(c, vec3(0.95,0.88,0.71), band);
+      c += cinema * (vec3(0.16,0.13,0.09) * exp(-0.84*d) + strip);
+    }
+  } else {
+    c = texture(u_tex, v_uv).rgb;
+    if (u_mood > 1.5) c = 0.81 * c + vec3(0.096,0.088,0.076);
   }
   fragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
@@ -178,6 +194,7 @@ flat in int v_globe;
 
 uniform sampler2D u_uvTex;
 uniform vec3 u_viewCamPos;
+uniform float u_mood;
 
 out vec4 fragColor;
 
@@ -239,6 +256,14 @@ void main() {
   float fres = pow(1.0 - ndv, 3.4);
   vec3 sheenCol = mix(albedo * 1.25 + vec3(0.08), vec3(0.82, 0.84, 0.88), 0.35) * (fres * sheenAmt);
   vec3 col = albedo * diffLight * aoEff + vec3(0.95, 0.96, 1.0) * spec + sheenCol;
+  if (u_mood > 0.5) {
+    // Softer fill from the stadium banks. Keep the actual player and kit textures.
+    float cinema = step(1.5, u_mood);
+    float rim = fres * (0.26 + 0.74 * max(N.z,0.0));
+    vec3 fill = mix(vec3(0.94,0.96,1.0), vec3(1.0,0.955,0.89), cinema);
+    col = mix(col, sqrt(max(col,vec3(0.0))), 0.25 + 0.09 * cinema);
+    col = col * 0.91 + fill * (0.032 + 0.036 * cinema + rim * (0.09 + 0.10 * cinema));
+  }
 
   if (v_globe == 1) {
     vec2 q = uvSample * 1023.0;
@@ -332,7 +357,7 @@ uniform float u_alpha;
 out vec4 fragColor;
 void main() {
   float r = length(v_uv);
-  float a = smoothstep(1.0, 0.12, r) * u_alpha;
+  float a = (1.0 - smoothstep(0.12, 1.0, r)) * u_alpha;
   fragColor = vec4(0.02, 0.05, 0.03, a);
 }`;
 
@@ -551,7 +576,7 @@ void main() {
       this.ledUrl = opts.ledUrl || '';
       this.standsUrl = opts.standsUrl;
       this.defaultPreset = opts.defaultCam || { target: [22, 0, 1.0], yaw: -1.65, pitch: 0.34, dist: 34 };
-      this.mood = opts.mood ?? 2; // 0=webgl, 1=blender_v1, 2=raytrace
+      this.mood = opts.mood ?? 0;
       this.viewMode = 'follow';   // 'follow' | 'close' | 'orbit' | 'orig' | 'top'
       this.frameIdx = 0;
       this.ready = false;
@@ -706,6 +731,7 @@ void main() {
       };
       this.ledGeom = ring(57,37.2,1.15,0,7);
       this.standsGeom = ring(58,38,24,5,2.2);
+      this.cyclesStandsGeom = ring(60.5,40.5,30.2,30,2.5);
 
       // Sphere for Telstar ball
       const sp = buildSphere(18, 28);
@@ -1121,9 +1147,9 @@ void main() {
       }
       gl.viewport(0, 0, cw, ch);
 
-      if (this.mood > 1.5) gl.clearColor(0.035, 0.050, 0.080, 1.0);
-      else if (this.mood > 0.5) gl.clearColor(0.045, 0.068, 0.105, 1.0);
-      else gl.clearColor(0.055, 0.110, 0.130, 1.0);
+      if (this.mood > 1.5) gl.clearColor(0.148, 0.151, 0.166, 1.0);
+      else if (this.mood > 0.5) gl.clearColor(0.014, 0.021, 0.033, 1.0);
+      else gl.clearColor(0.045, 0.068, 0.105, 1.0);
 
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
@@ -1147,22 +1173,27 @@ void main() {
       gl.drawArrays(gl.TRIANGLES, 0, this.pitchGeom.count);
 
       // 2. Stadium boards and tiers. Respect face orientation for outside views.
-      if (this.mood >= 0.5 && this.ledTex) {
+      if (this.ledTex || this.standsTex) {
         gl.useProgram(this.progs.led);
         gl.uniformMatrix4fv(gl.getUniformLocation(this.progs.led, 'u_viewProj'), false, viewProj);
-        gl.uniform1f(gl.getUniformLocation(this.progs.led, 'u_bright'), this.mood > 1.5 ? 1.08 : 0.98);
+        gl.uniform1f(gl.getUniformLocation(this.progs.led, 'u_mood'), this.mood);
         gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, this.ledTex.tex);
         gl.uniform1i(gl.getUniformLocation(this.progs.led, 'u_tex'), 0);
         gl.enable(gl.CULL_FACE);
         gl.cullFace(gl.BACK);
-        gl.bindVertexArray(this.ledGeom.vao);
-        gl.drawArrays(gl.TRIANGLES, 0, this.ledGeom.count);
+        const stands = gl.getUniformLocation(this.progs.led, 'u_stands');
+        if (this.ledTex) {
+          gl.uniform1i(stands, 0);
+          gl.bindTexture(gl.TEXTURE_2D, this.ledTex.tex);
+          gl.bindVertexArray(this.ledGeom.vao);
+          gl.drawArrays(gl.TRIANGLES, 0, this.ledGeom.count);
+        }
         if (this.standsTex) {
-          gl.uniform1f(gl.getUniformLocation(this.progs.led, 'u_bright'), 3.6);
+          const tiers = this.mood===0 ? this.standsGeom : this.cyclesStandsGeom;
+          gl.uniform1i(stands, 1);
           gl.bindTexture(gl.TEXTURE_2D, this.standsTex.tex);
-          gl.bindVertexArray(this.standsGeom.vao);
-          gl.drawArrays(gl.TRIANGLES, 0, this.standsGeom.count);
+          gl.bindVertexArray(tiers.vao);
+          gl.drawArrays(gl.TRIANGLES, 0, tiers.count);
         }
         gl.disable(gl.CULL_FACE);
       }
@@ -1178,12 +1209,12 @@ void main() {
       const locShR = gl.getUniformLocation(this.progs.shadow, 'u_radius');
       const locShA = gl.getUniformLocation(this.progs.shadow, 'u_alpha');
       gl.bindVertexArray(this.shadowGeom.vao);
+      gl.uniform1f(locShR, this.mood===1 ? 0.84 : 0.72);
+      gl.uniform1f(locShA, [0.36, 0.46, 0.27][this.mood]);
       for (let idx = s0; idx < s1; idx++) {
         const o = idx * 22 * 12;
         const px = this.anim.mats[o + 3], py = this.anim.mats[o + 7];
         gl.uniform2f(locShC, px, py);
-        gl.uniform1f(locShR, 0.72);
-        gl.uniform1f(locShA, 0.36);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       }
       if (hasBall(f)) {
@@ -1209,6 +1240,7 @@ void main() {
       gl.uniformMatrix4fv(gl.getUniformLocation(this.progs.player, 'u_viewProj'), false, viewProj);
       gl.uniform3f(gl.getUniformLocation(this.progs.player, 'u_viewCamPos'), camPos[0], camPos[1], camPos[2]);
       gl.uniform1i(gl.getUniformLocation(this.progs.player, 'u_uvTex'), 0);
+      gl.uniform1f(gl.getUniformLocation(this.progs.player, 'u_mood'), this.mood);
       const locBones = gl.getUniformLocation(this.progs.player, 'u_bones');
       gl.activeTexture(gl.TEXTURE0);
       gl.bindVertexArray(this.uvMesh.vao);

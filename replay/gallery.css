@@ -363,7 +363,7 @@ footer .brand { font-size:19px }
   * { transition:none!important }
 }
 
-/* The renderer affects the recorded comparison only. Keep the WebGL camera independent. */
+/* The comparison and the live viewport share one style selector. */
 .render-switch {
   display:inline-flex; align-items:stretch; padding:3px; gap:2px;
   border:1px solid var(--line); border-radius:9px; background:#071b1e;
@@ -394,4 +394,7 @@ footer .brand { font-size:19px }
   .render-switch button { font-size:11px; padding:4px 3px }
   #layout { max-width:128px; padding-inline:3px }
   .current strong { font-size:13px }
+}
+@media(max-width:360px) {
+  .render-switch button { padding-inline:2px; font-size:10.5px }
 }
