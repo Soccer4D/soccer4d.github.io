@@ -58,7 +58,7 @@ h1 span { color:var(--signal) }
 .resources a:first-child:hover { background:#e1ff80; box-shadow:0 0 28px #c6fe4424 }
 .resources a:not(:first-child):hover { border-color:#e6ffdf; background:#f2ffed19 }
 .resources svg { width:19px; height:19px }
-@container (max-width:432px) {
+@container (max-width:438px) {
   .resources a { padding-inline:10px; gap:6px; font-size:14px }
   .resources svg { width:16px; height:16px }
 }
